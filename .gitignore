@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+
+# IDEs
+.vscode/
+.idea/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Entorno
+.env
+.env.local
+
+# Build
+dist/
+build/
+node_modules/
+
+# Modelos grandes (decisión: los metemos en la imagen Docker, no en Git)
+# Si tu modelo pesa <100MB puedes versionarlo, si no, mejor fuera
+# *.keras
+# *.h5
