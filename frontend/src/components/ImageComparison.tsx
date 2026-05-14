@@ -1,6 +1,5 @@
-import { useCallback, useRef, useState } from 'react'
+import { useState } from 'react'
 import { TransformWrapper, TransformComponent } from 'react-zoom-pan-pinch'
-import type { ReactZoomPanPinchRef } from 'react-zoom-pan-pinch'
 
 interface Props {
   originalUrl: string
@@ -17,43 +16,39 @@ const MODES: { id: ViewMode; label: string }[] = [
   { id: 'gradcam', label: 'Solo Grad-CAM' },
 ]
 
+interface Transform {
+  scale: number
+  positionX: number
+  positionY: number
+}
+
+const IDENTITY: Transform = { scale: 1, positionX: 0, positionY: 0 }
+
 export function ImageComparison({ originalUrl, gradcamUrl, loadingGradcam }: Props) {
   const [mode, setMode] = useState<ViewMode>('side')
   const [opacity, setOpacity] = useState(0.55)
-
-  const leftRef = useRef<ReactZoomPanPinchRef | null>(null)
-  const rightRef = useRef<ReactZoomPanPinchRef | null>(null)
-  const syncing = useRef(false)
-
-  const sync = useCallback(
-    (source: 'left' | 'right', ref: ReactZoomPanPinchRef) => {
-      if (syncing.current) return
-      const target = source === 'left' ? rightRef.current : leftRef.current
-      if (!target) return
-      const { scale, positionX, positionY } = ref.state
-      syncing.current = true
-      target.setTransform(positionX, positionY, scale, 0)
-      requestAnimationFrame(() => {
-        syncing.current = false
-      })
-    },
-    []
-  )
+  const [transform, setTransform] = useState<Transform>(IDENTITY)
 
   return (
-    <div className="space-y-4">
-      <ViewToggle mode={mode} onChange={setMode} hasGradcam={!!gradcamUrl} />
+    <div className="h-full flex flex-col gap-3 min-h-0">
+      <div className="shrink-0 flex flex-wrap items-center justify-between gap-3">
+        <ViewToggle mode={mode} onChange={setMode} hasGradcam={!!gradcamUrl} />
+        <p className="text-[11px] text-neutral-500">
+          Rueda = zoom · arrastrar = desplazar · doble clic = reset
+        </p>
+      </div>
 
       {mode === 'overlay' && (
-        <OpacitySlider value={opacity} onChange={setOpacity} />
+        <div className="shrink-0">
+          <OpacitySlider value={opacity} onChange={setOpacity} />
+        </div>
       )}
 
       {mode === 'side' && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="flex-1 min-h-0 grid grid-cols-1 md:grid-cols-2 gap-4">
           <PaneZoom
             label="Radiografía original"
-            transformRef={leftRef}
-            onTransform={(r) => sync('left', r)}
+            onTransform={setTransform}
           >
             <img
               src={originalUrl}
@@ -62,10 +57,9 @@ export function ImageComparison({ originalUrl, gradcamUrl, loadingGradcam }: Pro
               draggable={false}
             />
           </PaneZoom>
-          <PaneZoom
+          <PaneMirror
             label="Grad-CAM (zonas que influyen en la decisión)"
-            transformRef={rightRef}
-            onTransform={(r) => sync('right', r)}
+            transform={transform}
             placeholder={
               loadingGradcam
                 ? 'Generando mapa de calor...'
@@ -74,27 +68,28 @@ export function ImageComparison({ originalUrl, gradcamUrl, loadingGradcam }: Pro
                   : null
             }
           >
-            {gradcamUrl && (
-              <div className="relative w-full h-full">
-                <img
-                  src={originalUrl}
-                  alt="Radiografía original"
-                  className="absolute inset-0 w-full h-full object-contain select-none"
-                  draggable={false}
-                />
+            <div className="relative w-full h-full">
+              <img
+                src={originalUrl}
+                alt="Radiografía original"
+                className="absolute inset-0 w-full h-full object-contain select-none"
+                draggable={false}
+              />
+              {gradcamUrl && (
                 <img
                   src={gradcamUrl}
                   alt="Mapa de calor Grad-CAM superpuesto a la radiografía"
                   className="absolute inset-0 w-full h-full object-contain select-none"
                   draggable={false}
                 />
-              </div>
-            )}
-          </PaneZoom>
+              )}
+            </div>
+          </PaneMirror>
         </div>
       )}
 
       {mode === 'overlay' && (
+        <div className="flex-1 min-h-0">
         <PaneZoom
           label="Superposición Grad-CAM sobre original"
           placeholder={
@@ -123,9 +118,11 @@ export function ImageComparison({ originalUrl, gradcamUrl, loadingGradcam }: Pro
             )}
           </div>
         </PaneZoom>
+        </div>
       )}
 
       {mode === 'original' && (
+        <div className="flex-1 min-h-0">
         <PaneZoom label="Radiografía original">
           <img
             src={originalUrl}
@@ -134,9 +131,11 @@ export function ImageComparison({ originalUrl, gradcamUrl, loadingGradcam }: Pro
             draggable={false}
           />
         </PaneZoom>
+        </div>
       )}
 
       {mode === 'gradcam' && (
+        <div className="flex-1 min-h-0">
         <PaneZoom
           label="Grad-CAM"
           placeholder={
@@ -156,12 +155,8 @@ export function ImageComparison({ originalUrl, gradcamUrl, loadingGradcam }: Pro
             />
           )}
         </PaneZoom>
+        </div>
       )}
-
-      <p className="text-xs text-neutral-500 leading-relaxed">
-        Rueda del ratón para acercar/alejar, arrastre para desplazar, doble clic
-        para restablecer.
-      </p>
     </div>
   )
 }
@@ -232,23 +227,16 @@ interface PaneProps {
   label: string
   children: React.ReactNode
   placeholder?: string | null
-  transformRef?: React.MutableRefObject<ReactZoomPanPinchRef | null>
-  onTransform?: (ref: ReactZoomPanPinchRef) => void
+  onTransform?: (t: Transform) => void
 }
 
-function PaneZoom({
-  label,
-  children,
-  placeholder,
-  transformRef,
-  onTransform,
-}: PaneProps) {
+function PaneZoom({ label, children, placeholder, onTransform }: PaneProps) {
   return (
-    <div>
-      <p className="text-xs uppercase tracking-wider text-neutral-400 mb-2">
+    <div className="h-full flex flex-col min-h-0">
+      <p className="text-xs uppercase tracking-wider text-neutral-400 mb-2 shrink-0">
         {label}
       </p>
-      <div className="aspect-square rounded-xl overflow-hidden border border-neutral-800 bg-black flex items-center justify-center">
+      <div className="flex-1 min-h-0 rounded-xl overflow-hidden border border-neutral-800 bg-black flex items-center justify-center">
         {placeholder ? (
           <span className="text-neutral-500 text-sm">{placeholder}</span>
         ) : (
@@ -256,12 +244,13 @@ function PaneZoom({
             minScale={1}
             maxScale={12}
             smooth
+            centerZoomedOut={false}
+            limitToBounds
             doubleClick={{ mode: 'reset', animationTime: 300 }}
             wheel={{ step: 0.015 }}
-            ref={(ref) => {
-              if (transformRef) transformRef.current = ref
-            }}
-            onTransform={(ref) => onTransform?.(ref)}
+            panning={{ velocityDisabled: true }}
+            velocityAnimation={{ disabled: true }}
+            onTransform={(_ref, state) => onTransform?.(state)}
           >
             <TransformComponent
               wrapperClass="!w-full !h-full"
@@ -270,6 +259,41 @@ function PaneZoom({
               {children}
             </TransformComponent>
           </TransformWrapper>
+        )}
+      </div>
+    </div>
+  )
+}
+
+interface PaneMirrorProps {
+  label: string
+  children: React.ReactNode
+  placeholder?: string | null
+  transform: Transform
+}
+
+function PaneMirror({ label, children, placeholder, transform }: PaneMirrorProps) {
+  return (
+    <div className="h-full flex flex-col min-h-0">
+      <p className="text-xs uppercase tracking-wider text-neutral-400 mb-2 shrink-0">
+        {label}
+      </p>
+      <div className="flex-1 min-h-0 rounded-xl overflow-hidden border border-neutral-800 bg-black flex items-center justify-center relative">
+        {placeholder ? (
+          <span className="text-neutral-500 text-sm">{placeholder}</span>
+        ) : (
+          <div className="absolute inset-0 overflow-hidden">
+            <div
+              className="w-full h-full"
+              style={{
+                transform: `translate(${transform.positionX}px, ${transform.positionY}px) scale(${transform.scale})`,
+                transformOrigin: '0 0',
+                willChange: 'transform',
+              }}
+            >
+              {children}
+            </div>
+          </div>
         )}
       </div>
     </div>

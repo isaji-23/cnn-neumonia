@@ -107,21 +107,18 @@ function App() {
   }
 
   return (
-    <div className="min-h-screen bg-neutral-950 text-neutral-100">
-      <div className="max-w-6xl mx-auto px-4 py-8">
-        {/* Cabecera */}
-        <header className="mb-8 pb-6 border-b border-neutral-800">
-          <div className="flex items-center justify-between">
-            <div>
-              <h1 className="text-2xl font-bold text-neutral-100">
-                Detección de Neumonía en Radiografías de Tórax
-              </h1>
-              <p className="text-sm text-neutral-400 mt-1">
-                Sistema de apoyo al diagnóstico basado en redes neuronales
-                convolucionales
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
+    <div className="min-h-screen bg-neutral-950 text-neutral-100 flex flex-col lg:flex-row">
+      {/* Sidebar */}
+      <aside className="lg:w-80 lg:shrink-0 lg:h-screen lg:sticky lg:top-0 lg:overflow-y-auto border-b lg:border-b-0 lg:border-r border-neutral-800 bg-neutral-950/60 backdrop-blur">
+        <div className="p-5 space-y-6">
+          <div>
+            <h1 className="text-base font-bold text-neutral-100 leading-tight">
+              Detección de Neumonía
+            </h1>
+            <p className="text-xs text-neutral-500 mt-0.5">
+              Radiografías de tórax · CNN
+            </p>
+            <div className="flex items-center gap-2 mt-2">
               <span
                 className={`
                   inline-block w-2 h-2 rounded-full
@@ -132,7 +129,7 @@ function App() {
                       : 'bg-neutral-600 animate-pulse'}
                 `}
               />
-              <span className="text-xs text-neutral-400">
+              <span className="text-[11px] text-neutral-400">
                 {apiHealthy === true
                   ? 'API conectada'
                   : apiHealthy === false
@@ -141,11 +138,52 @@ function App() {
               </span>
             </div>
           </div>
-        </header>
 
-        {/* Disclaimer médico */}
+          <div>
+            <h2 className="text-[11px] font-semibold uppercase tracking-wider text-neutral-400 mb-2">
+              Radiografía
+            </h2>
+            <ImageUploader
+              onFileSelected={handleFileSelected}
+              disabled={loading}
+            />
+          </div>
+
+          <div>
+            <h2 className="text-[11px] font-semibold uppercase tracking-wider text-neutral-400 mb-2">
+              Umbral de decisión
+            </h2>
+            <ThresholdSlider
+              value={threshold}
+              onChange={setThreshold}
+              disabled={loading}
+            />
+          </div>
+
+          <div>
+            <h2 className="text-[11px] font-semibold uppercase tracking-wider text-neutral-400 mb-2">
+              Historial
+            </h2>
+            <HistoryPanel
+              entries={history}
+              activeId={activeId}
+              onSelect={handleHistorySelect}
+              onClear={handleHistoryClear}
+            />
+          </div>
+
+          <p className="text-[10px] text-neutral-600 leading-relaxed pt-4 border-t border-neutral-800">
+            Herramienta académica. No constituye dispositivo médico ni sustituye
+            el juicio profesional. Modelo entrenado sobre Chest X-Ray Images
+            (Pneumonia).
+          </p>
+        </div>
+      </aside>
+
+      {/* Main */}
+      <main className="flex-1 min-w-0 min-h-0 p-4 lg:p-6 lg:h-screen flex flex-col gap-4 overflow-hidden">
         {disclaimerVisible && (
-          <div className="mb-8 rounded-xl border border-amber-900/60 bg-amber-950/30 p-4 relative">
+          <div className="shrink-0 rounded-xl border border-amber-900/60 bg-amber-950/30 p-3 relative">
             <button
               onClick={() => setDisclaimerVisible(false)}
               className="absolute top-2 right-2 text-amber-400 hover:text-amber-200 transition-colors cursor-pointer"
@@ -155,97 +193,52 @@ function App() {
                 <path fillRule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clipRule="evenodd" />
               </svg>
             </button>
-            <p className="text-sm text-amber-200 leading-relaxed pr-6">
+            <p className="text-xs text-amber-200 leading-relaxed pr-6">
               <strong className="font-semibold">Aviso clínico:</strong>{' '}
-              Esta herramienta tiene carácter exclusivamente académico y
-              demostrativo. No constituye un dispositivo médico, no ha sido
-              validada clínicamente y <strong>no debe utilizarse como sustituto
-              del juicio diagnóstico de un profesional sanitario cualificado</strong>.
-              Las predicciones del modelo son orientativas y deben interpretarse
-              en el contexto clínico completo del paciente.
+              Las predicciones son orientativas. No deben sustituir el juicio
+              diagnóstico de un profesional sanitario cualificado.
             </p>
           </div>
         )}
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-1 space-y-6">
-            <div>
-              <h2 className="text-sm font-semibold uppercase tracking-wider text-neutral-400 mb-3">
-                1. Cargar radiografía
-              </h2>
-              <ImageUploader
-                onFileSelected={handleFileSelected}
-                disabled={loading}
-              />
-            </div>
-
-            <div>
-              <h2 className="text-sm font-semibold uppercase tracking-wider text-neutral-400 mb-3">
-                2. Ajustar umbral (opcional)
-              </h2>
-              <ThresholdSlider
-                value={threshold}
-                onChange={setThreshold}
-                disabled={loading}
-              />
-            </div>
-
-            <div>
-              <h2 className="text-sm font-semibold uppercase tracking-wider text-neutral-400 mb-3">
-                Historial de la sesión
-              </h2>
-              <HistoryPanel
-                entries={history}
-                activeId={activeId}
-                onSelect={handleHistorySelect}
-                onClear={handleHistoryClear}
-              />
-            </div>
+        {error && (
+          <div className="shrink-0 rounded-xl border border-red-900/60 bg-red-950/30 p-4">
+            <p className="text-sm text-red-300">{error}</p>
           </div>
+        )}
 
-          <div className="lg:col-span-2 space-y-6">
-            {error && (
-              <div className="rounded-xl border border-red-900/60 bg-red-950/30 p-4">
-                <p className="text-sm text-red-300">{error}</p>
-              </div>
-            )}
-
-            {!file && !error && (
-              <div className="rounded-xl border border-neutral-800 bg-neutral-900/30 p-12 text-center">
-                <p className="text-neutral-500">
-                  Cargue una radiografía para iniciar el análisis.
-                </p>
-              </div>
-            )}
-
-            {file && result && (
-              <>
-                <ResultPanel result={result} />
-                {originalUrl && (
-                  <ImageComparison
-                    originalUrl={originalUrl}
-                    gradcamUrl={gradcamUrl}
-                    loadingGradcam={loadingGradcam}
-                  />
-                )}
-              </>
-            )}
-
-            {file && loading && !result && (
-              <div className="rounded-xl border border-neutral-800 bg-neutral-900/30 p-12 text-center">
-                <p className="text-neutral-400">Analizando radiografía...</p>
-              </div>
-            )}
+        {!file && !error && (
+          <div className="flex-1 min-h-0 flex items-center justify-center rounded-xl border border-neutral-800 bg-neutral-900/30">
+            <p className="text-neutral-500">
+              Cargue una radiografía desde la barra lateral para iniciar el
+              análisis.
+            </p>
           </div>
-        </div>
+        )}
 
-        <footer className="mt-12 pt-6 border-t border-neutral-800 text-xs text-neutral-500">
-          <p>
-            Modelo entrenado sobre el dataset Chest X-Ray Images (Pneumonia).
-            Trabajo académico, máster en Inteligencia Artificial.
-          </p>
-        </footer>
-      </div>
+        {file && result && (
+          <>
+            <div className="shrink-0">
+              <ResultPanel result={result} />
+            </div>
+            {originalUrl && (
+              <div className="flex-1 min-h-0">
+                <ImageComparison
+                  originalUrl={originalUrl}
+                  gradcamUrl={gradcamUrl}
+                  loadingGradcam={loadingGradcam}
+                />
+              </div>
+            )}
+          </>
+        )}
+
+        {file && loading && !result && (
+          <div className="flex-1 min-h-0 flex items-center justify-center rounded-xl border border-neutral-800 bg-neutral-900/30">
+            <p className="text-neutral-400">Analizando radiografía...</p>
+          </div>
+        )}
+      </main>
     </div>
   )
 }
